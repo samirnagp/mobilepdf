@@ -7,14 +7,11 @@ const cors = require('cors');
 
 const app = express();
 app.use(cors());
+app.use(express.static('public'));
 
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 25 * 1024 * 1024 }
-});
-
-app.get('/', (req, res) => {
-    res.send('SizeSnap Compression Server is running!');
 });
 
 /**
