@@ -1,4 +1,5 @@
-const express = require('express');
+﻿const express = require('express');
+const path = require('path');
 const multer = require('multer');
 const sharp = require('sharp');
 const { PDFDocument } = require('pdf-lib');
@@ -95,7 +96,7 @@ async function compressPdfToTarget(pdfBuffer, targetBytes) {
 app.post('/api/compress', upload.single('file'), async (req, res) => {
     try {
         if (!req.file) {
-            console.log('❌ Request received with NO file');
+            console.log('âŒ Request received with NO file');
             return res.status(400).json({ error: 'No file uploaded' });
         }
 
@@ -103,11 +104,11 @@ app.post('/api/compress', upload.single('file'), async (req, res) => {
         const safeTargetBytes = Math.floor(targetKb * 1024 * 0.96);
         const mimeType = req.file.mimetype;
 
-        console.log(`📥 Incoming: ${req.file.originalname} (${mimeType}) | Original: ${(req.file.size / 1024).toFixed(1)} KB | Target: ${targetKb} KB`);
+        console.log(`ðŸ“¥ Incoming: ${req.file.originalname} (${mimeType}) | Original: ${(req.file.size / 1024).toFixed(1)} KB | Target: ${targetKb} KB`);
 
         if (mimeType.startsWith('image/')) {
             const compressedBuffer = await compressImageToTarget(req.file.buffer, safeTargetBytes);
-            console.log(`✅ Compressed JPEG: ${(compressedBuffer.length / 1024).toFixed(1)} KB`);
+            console.log(`âœ… Compressed JPEG: ${(compressedBuffer.length / 1024).toFixed(1)} KB`);
             res.set({
                 'Content-Type': 'image/jpeg',
                 'Content-Disposition': `attachment; filename="compressed_${targetKb}kb.jpg"`,
@@ -118,7 +119,7 @@ app.post('/api/compress', upload.single('file'), async (req, res) => {
 
         if (mimeType === 'application/pdf') {
             const compressedPdfBuffer = await compressPdfToTarget(req.file.buffer, safeTargetBytes);
-            console.log(`✅ Compressed PDF: ${(compressedPdfBuffer.length / 1024).toFixed(1)} KB`);
+            console.log(`âœ… Compressed PDF: ${(compressedPdfBuffer.length / 1024).toFixed(1)} KB`);
             res.set({
                 'Content-Type': 'application/pdf',
                 'Content-Disposition': `attachment; filename="compressed_${targetKb}kb.pdf"`,
@@ -129,7 +130,7 @@ app.post('/api/compress', upload.single('file'), async (req, res) => {
 
         return res.status(400).json({ error: `Unsupported file type: ${mimeType}` });
     } catch (err) {
-        console.error('❌ Compression error:', err);
+        console.error('âŒ Compression error:', err);
         res.status(500).json({ error: err.message || 'Compression failed on server' });
     }
 });
