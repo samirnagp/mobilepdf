@@ -9,14 +9,12 @@ const cors = require('cors');
 const app = express();
 app.use(cors());
 app.use(express.static('public'));
-p.get('/', (req, res) => {
+const publicDir = path.join(__dirname, 'public');
+app.use(express.static(publicDir));
+
+app.get('/', (req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));
-
-const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 25 * 1024 * 1024 }
 });
-
 /**
  * Iterative image compression to hit exact target KB
  */
