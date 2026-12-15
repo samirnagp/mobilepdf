@@ -1,4 +1,5 @@
-const express = require('express');
+﻿const express = require('express');
+const path = require('path');
 const multer = require('multer');
 const sharp = require('sharp');
 const { PDFDocument } = require('pdf-lib');
@@ -8,13 +9,16 @@ const cors = require('cors');
 const app = express();
 app.use(cors());
 
-const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 25 * 1024 * 1024 }
-});
+const publicDir = path.join(__dirname, 'public');
+app.use(express.static(publicDir));
 
 app.get('/', (req, res) => {
-    res.send('SizeSnap Compression Server is running!');
+    res.sendFile(path.join(publicDir, 'index.html'));
+});
+
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 25 * 1024 * 1024 } // 25 MB max
 });
 
 /**
@@ -24,11 +28,11 @@ async function compressImageToTarget(buffer, targetBytes) {
     const metadata = await sharp(buffer).metadata();
     let currentWidth = metadata.width || 1200;
 
-    for (let scalePass = 0; scalePass < 10; scalePass++) {
+    for (let scalePass = 0; scalePass < 12; scalePass++) {
         for (let quality = 80; quality >= 10; quality -= 15) {
             const outBuffer = await sharp(buffer)
                 .flatten({ background: '#ffffff' })
-                .resize({ width: Math.max(currentWidth, 48), withoutEnlargement: true })
+                .resize({ width: Math.max(currentWidth, 24), withoutEnlargement: true })
                 .jpeg({ quality, mozjpeg: true })
                 .toBuffer();
 
@@ -40,7 +44,7 @@ async function compressImageToTarget(buffer, targetBytes) {
     }
 
     return sharp(buffer)
-        .resize({ width: 80 })
+        .resize({ width: 48 })
         .jpeg({ quality: 10 })
         .toBuffer();
 }
@@ -98,7 +102,7 @@ async function compressPdfToTarget(pdfBuffer, targetBytes) {
 app.post('/api/compress', upload.single('file'), async (req, res) => {
     try {
         if (!req.file) {
-            console.log('❌ Request received with NO file');
+            console.log('[ERROR] Request received with NO file');
             return res.status(400).json({ error: 'No file uploaded' });
         }
 
@@ -106,11 +110,11 @@ app.post('/api/compress', upload.single('file'), async (req, res) => {
         const safeTargetBytes = Math.floor(targetKb * 1024 * 0.96);
         const mimeType = req.file.mimetype;
 
-        console.log(`📥 Incoming: ${req.file.originalname} (${mimeType}) | Original: ${(req.file.size / 1024).toFixed(1)} KB | Target: ${targetKb} KB`);
+        console.log(`[INCOMING] ${req.file.originalname} (${mimeType}) | Original: ${(req.file.size / 1024).toFixed(1)} KB | Target: ${targetKb} KB`);
 
         if (mimeType.startsWith('image/')) {
             const compressedBuffer = await compressImageToTarget(req.file.buffer, safeTargetBytes);
-            console.log(`✅ Compressed JPEG: ${(compressedBuffer.length / 1024).toFixed(1)} KB`);
+            console.log(`[SUCCESS] Compressed JPEG: ${(compressedBuffer.length / 1024).toFixed(1)} KB`);
             res.set({
                 'Content-Type': 'image/jpeg',
                 'Content-Disposition': `attachment; filename="compressed_${targetKb}kb.jpg"`,
@@ -121,7 +125,7 @@ app.post('/api/compress', upload.single('file'), async (req, res) => {
 
         if (mimeType === 'application/pdf') {
             const compressedPdfBuffer = await compressPdfToTarget(req.file.buffer, safeTargetBytes);
-            console.log(`✅ Compressed PDF: ${(compressedPdfBuffer.length / 1024).toFixed(1)} KB`);
+            console.log(`[SUCCESS] Compressed PDF: ${(compressedPdfBuffer.length / 1024).toFixed(1)} KB`);
             res.set({
                 'Content-Type': 'application/pdf',
                 'Content-Disposition': `attachment; filename="compressed_${targetKb}kb.pdf"`,
@@ -132,12 +136,20 @@ app.post('/api/compress', upload.single('file'), async (req, res) => {
 
         return res.status(400).json({ error: `Unsupported file type: ${mimeType}` });
     } catch (err) {
-        console.error('❌ Compression error:', err);
+        console.error('[ERROR] Compression failed:', err);
         res.status(500).json({ error: err.message || 'Compression failed on server' });
     }
 });
 
-const PORT = 3000;
+// Handle Multer file-size limit errors cleanly
+app.use((err, req, res, next) => {
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ error: 'File exceeds the 25 MB maximum limit.' });
+    }
+    next(err);
+});
+
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Compression server running at http://localhost:${PORT}`);
+    console.log(`Compression server running on port ${PORT}`);
 });
