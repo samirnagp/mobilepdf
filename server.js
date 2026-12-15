@@ -6,15 +6,17 @@ const { PDFDocument } = require('pdf-lib');
 const { createCanvas } = require('@napi-rs/canvas');
 const cors = require('cors');
 
+const upload = multer({ storage: multer.memoryStorage() });
+
 const app = express();
 app.use(cors());
-app.use(express.static('public'));
 const publicDir = path.join(__dirname, 'public');
 app.use(express.static(publicDir));
 
 app.get('/', (req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));
 });
+
 /**
  * Iterative image compression to hit exact target KB
  */
